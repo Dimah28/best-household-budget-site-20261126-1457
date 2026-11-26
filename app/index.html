@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hearth Budget — Keep your household money in order</title>
+<meta name="description" content="Hearth Budget is a simple household budget planner: track income and spending, set category budgets, save toward goals, and see where the money goes — all offline, right in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f5c46'/%3E%3Cpath d='M16 6 5 16h4v9h6v-6h2v6h6v-9h4L16 6z' fill='%23f6c453'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="#/dashboard" aria-label="Hearth Budget home">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="30" height="30"><path d="M16 3 3 15h5v12h7v-8h4v8h7V15h5L16 3z" fill="#f6c453"/><path d="M16 3 3 15h5v12h7v-8h4v8h7V15h5L16 3z" fill="none" stroke="#1f5c46" stroke-width="1.6"/></svg>
+      </span>
+      <span class="brand-text"><strong>Hearth Budget</strong><small>The Alvarez household · November 2026</small></span>
+    </a>
+    <nav class="mainnav" aria-label="Main navigation">
+      <a href="#/dashboard" data-nav="dashboard">Dashboard</a>
+      <a href="#/transactions" data-nav="transactions">Transactions</a>
+      <a href="#/budgets" data-nav="budgets">Budgets</a>
+      <a href="#/goals" data-nav="goals">Goals</a>
+      <a href="#/reports" data-nav="reports">Reports</a>
+    </nav>
+    <div class="month-pick">
+      <label for="monthSelect">Month</label>
+      <select id="monthSelect" aria-label="Choose month"></select>
+    </div>
+  </div>
+</header>
+
+<main class="wrap" id="view" aria-live="polite"></main>
+
+<footer class="wrap footer">
+  <p><strong>Hearth Budget</strong> — a household budget planner that runs entirely offline in your browser. Your entries are saved on this device only; nothing is ever sent anywhere. Sample data for the Alvarez household is included so you can explore every page — add, edit or delete anything and the numbers update at once. <button type="button" class="linklike" id="resetData">Reset sample data</button></p>
+</footer>
+
+<script src="data.js"></script>
+<script src="charts.js"></script>
+<script src="views.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
