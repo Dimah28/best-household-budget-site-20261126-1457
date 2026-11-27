@@ -16,12 +16,13 @@ function fillMonthSelect() {
 
 function route() {
   const hash = (location.hash || '#/dashboard').replace(/^#\//, '');
-  const page = ['dashboard', 'transactions', 'budgets', 'goals', 'reports'].includes(hash) ? hash : 'dashboard';
+  const page = ['dashboard', 'transactions', 'budgets', 'bills', 'goals', 'reports'].includes(hash) ? hash : 'dashboard';
   document.querySelectorAll('[data-nav]').forEach(a =>
     a.classList.toggle('active', a.getAttribute('data-nav') === page));
   if (page === 'dashboard') view.innerHTML = renderDashboard(state);
   else if (page === 'transactions') view.innerHTML = renderTransactions(state, txFilter);
   else if (page === 'budgets') view.innerHTML = renderBudgets(state);
+  else if (page === 'bills') view.innerHTML = renderBills(state);
   else if (page === 'goals') view.innerHTML = renderGoals(state);
   else view.innerHTML = renderReports(state);
   window.scrollTo(0, 0);
@@ -103,6 +104,22 @@ view.addEventListener('submit', (e) => {
       state.goals.push({ id: state.nextGoalId++, name, target, saved: 0, note: String(data.get('note') || '').trim() || 'A new thing to save for.' });
       rerender();
     }
+    return;
+  }
+
+  if (form.id === 'billForm') {
+    const amount = parseFloat(data.get('amount'));
+    const name = String(data.get('name')).trim();
+    const due = String(data.get('due') || state.month + '-15');
+    if (name && isFinite(amount) && amount > 0) {
+      state.bills.push({
+        id: state.nextBillId++, name, amount,
+        category: String(data.get('category')),
+        due, paidTxId: null,
+      });
+      state.month = monthOf(due);
+      rerender();
+    }
   }
 });
 
@@ -129,6 +146,31 @@ view.addEventListener('click', (e) => {
   if (e.target.id === 'cancelEdit') {
     state._editing = null;
     route();
+    return;
+  }
+  const pay = e.target.closest('[data-pay-bill]');
+  if (pay) {
+    const bill = state.bills.find(b => b.id === Number(pay.getAttribute('data-pay-bill')));
+    if (bill && !bill.paidTxId) {
+      const txId = state.nextId++;
+      state.transactions.push({
+        id: txId, date: bill.due, payee: bill.name,
+        category: bill.category, amount: -bill.amount, note: 'Bill payment',
+      });
+      bill.paidTxId = txId;
+      state.month = monthOf(bill.due);
+      rerender();
+    }
+    return;
+  }
+  const unpay = e.target.closest('[data-unpay-bill]');
+  if (unpay) {
+    const bill = state.bills.find(b => b.id === Number(unpay.getAttribute('data-unpay-bill')));
+    if (bill && bill.paidTxId) {
+      state.transactions = state.transactions.filter(t => t.id !== bill.paidTxId);
+      bill.paidTxId = null;
+      rerender();
+    }
   }
 });
 

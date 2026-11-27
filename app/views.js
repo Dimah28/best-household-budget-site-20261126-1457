@@ -23,6 +23,11 @@ function txRow(t, withActions) {
 }
 
 /* ---------------- Dashboard ---------------- */
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+}
+
 function renderDashboard(state) {
   const ym = state.month;
   const tot = monthTotals(state, ym);
@@ -40,14 +45,26 @@ function renderDashboard(state) {
   const over = EXPENSE_CATS.filter(c => (byCat[c] || 0) > (state.budgets[c] || 0));
   const budgetTotal = EXPENSE_CATS.reduce((s, c) => s + (state.budgets[c] || 0), 0);
   const spentPct = pct(tot.spent, tot.income);
+  const bills = (state.bills || []).filter(b => monthOf(b.due) === ym);
+  const billsDue = bills.filter(b => !b.paidTxId).sort((a, b) => a.due.localeCompare(b.due));
+  const billsDueTotal = billsDue.reduce((s, b) => s + b.amount, 0);
+  const billsPaidTotal = bills.filter(b => b.paidTxId).reduce((s, b) => s + b.amount, 0);
+  /* Pace: how far through the month the ledger reaches, vs the plan. */
+  const daysInMonth = new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate();
+  const daysElapsed = monthTransactions(state, ym).reduce((m, t) => Math.max(m, Number(t.date.slice(8, 10))), 0) || 1;
+  const projected = tot.spent / daysElapsed * daysInMonth;
+  const paceGap = budgetTotal - projected;
+  const paceText = paceGap >= 0
+    ? `on pace to finish ${money(Math.round(paceGap))} under plan`
+    : `on pace to finish ${money(Math.round(-paceGap))} over plan`;
 
   return `
-  <h1>Good evening, Alvarez household</h1>
+  <h1>${greeting()}, Alvarez household</h1>
   <p class="lede">Here's where ${monthLabel(ym)} stands. You have <strong>${money(tot.left)}</strong> left after spending — enough to keep every goal on track.</p>
 
   <div class="grid three" style="margin-bottom:16px">
     <div class="card stat"><span class="label">Income in ${monthLabel(ym).split(' ')[0]}</span><span class="value in">${money(tot.income)}</span><span class="sub">Salary $4,200 · freelance $450 · refund $200</span></div>
-    <div class="card stat"><span class="label">Spent so far</span><span class="value out">${money(tot.spent)}</span><span class="sub">${spentPct}% of income · ${tot.count} transactions</span></div>
+    <div class="card stat"><span class="label">Spent so far</span><span class="value out">${money(tot.spent)}</span><span class="sub">${spentPct}% of income · ${tot.count} transactions · Day ${daysElapsed} of ${daysInMonth} — ${paceText}</span></div>
     <div class="card stat"><span class="label">Left to spend</span><span class="value">${money(tot.left)}</span><span class="sub">${over.length ? `<span class="pill over">${over.length} categor${over.length === 1 ? 'y' : 'ies'} over budget</span>` : '<span class="pill ok">All categories on track</span>'}</span></div>
   </div>
 
@@ -79,11 +96,16 @@ function renderDashboard(state) {
     </div>
   </div>
 
-  <div class="grid two" style="margin-top:16px">
+  <div class="grid three" style="margin-top:16px">
     <div class="card">
       <h2>Budget check</h2>
       <p class="muted">Planned spending for ${monthLabel(ym)} is <strong>${money0(budgetTotal)}</strong>. You've spent <strong>${money(tot.spent)}</strong> — ${money(Math.max(budgetTotal - tot.spent, 0))} under plan.</p>
       <p><a class="btn secondary" href="#/budgets">Review every category budget</a></p>
+    </div>
+    <div class="card">
+      <h2>Bills due</h2>
+      <p class="muted">${bills.length ? `${money(billsPaidTotal)} of ${money(billsPaidTotal + billsDueTotal)} in bills paid.` : 'No bills this month.'} ${billsDue.length ? `<strong>${billsDue.length} still due — ${money(billsDueTotal)}</strong>: ${billsDue.map(b => `${escapeHtml(b.name)} ${money(b.amount)} (${shortDate(b.due)})`).join(', ')}.` : 'Nothing left due — every bill is paid.'}</p>
+      <p><a class="btn secondary" href="#/bills">See all bills</a></p>
     </div>
     <div class="card">
       <h2>Quick add</h2>
@@ -174,6 +196,53 @@ function renderBudgets(state) {
   <p class="lede">Set a monthly limit per category and watch it fill up. You've spent <strong>${money(totalSpent)}</strong> of your <strong>${money(totalBudget)}</strong> plan — <strong>${money(totalBudget - totalSpent)}</strong> still in the plan.</p>
   <div class="notice">Groceries are the tightest category this month: ${money(byCat['Groceries'] || 0)} of ${money(state.budgets['Groceries'])} used (${pct(byCat['Groceries'] || 0, state.budgets['Groceries'])}%). One more big shop would push it over — the weekly meal plan on the Reports page shows how to stretch it.</div>
   <div class="grid two">${rows}</div>`;
+}
+
+/* ---------------- Bills ---------------- */
+function renderBills(state) {
+  const ym = state.month;
+  const bills = (state.bills || []).filter(b => monthOf(b.due) === ym)
+    .slice().sort((a, b) => a.due.localeCompare(b.due) || a.name.localeCompare(b.name));
+  const paid = bills.filter(b => b.paidTxId);
+  const due = bills.filter(b => !b.paidTxId);
+  const paidTotal = paid.reduce((s, b) => s + b.amount, 0);
+  const dueTotal = due.reduce((s, b) => s + b.amount, 0);
+
+  const rows = bills.map(b => {
+    const isPaid = !!b.paidTxId;
+    const pill = isPaid ? '<span class="pill ok">Paid</span>'
+      : `<span class="pill warn">Due ${shortDate(b.due)}</span>`;
+    const action = isPaid
+      ? `<button type="button" class="secondary small-btn" data-unpay-bill="${b.id}">Mark unpaid</button>`
+      : `<button type="button" class="small-btn" data-pay-bill="${b.id}">Mark paid</button>`;
+    return `<tr><td>${shortDate(b.due)}</td><td><strong>${escapeHtml(b.name)}</strong></td>` +
+      `<td>${catDot(b.category)}${escapeHtml(b.category)}</td>` +
+      `<td class="num"><strong>${money(b.amount)}</strong></td>` +
+      `<td>${pill}</td><td class="num">${action}</td></tr>`;
+  }).join('');
+
+  return `
+  <h1>Bills for ${monthLabel(ym)}</h1>
+  <p class="lede">Every recurring bill, its due date and whether it's paid. <strong>${paid.length} of ${bills.length} paid (${money(paidTotal)})</strong>${due.length ? ` — <strong>${money(dueTotal)} still due</strong> before the month ends.` : ' — nothing left due.'}</p>
+  <div class="notice">Paying a bill adds it to Transactions, so the dashboard, budgets and reports stay in sync — a paid bill is never counted twice. Unpaying one removes it again.</div>
+  <div class="card">
+    <table><thead><tr><th>Due</th><th>Bill</th><th>Category</th><th class="num">Amount</th><th>Status</th><th class="num">Actions</th></tr></thead>
+    <tbody>${rows}</tbody></table>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h2>Add a bill</h2>
+    <form id="billForm">
+      <div class="form-row">
+        <div class="field"><label for="billName">Bill</label><input id="billName" name="name" required maxlength="80" placeholder="e.g. Gym membership"></div>
+        <div class="field"><label for="billAmount">Amount ($)</label><input id="billAmount" name="amount" type="number" min="0.01" step="0.01" required placeholder="25.00"></div>
+      </div>
+      <div class="form-row">
+        <div class="field"><label for="billCategory">Category</label><select id="billCategory" name="category">${Object.keys(CATEGORIES).filter(c => CATEGORIES[c].kind === 'expense').map(c => `<option>${escapeHtml(c)}</option>`).join('')}</select></div>
+        <div class="field"><label for="billDue">Due date</label><input id="billDue" name="due" type="date" required value="${ym}-15"></div>
+      </div>
+      <div><button type="submit">Add bill</button></div>
+    </form>
+  </div>`;
 }
 
 /* ---------------- Goals ---------------- */

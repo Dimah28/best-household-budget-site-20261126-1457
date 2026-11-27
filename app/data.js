@@ -73,8 +73,8 @@ function sampleTransactions() {
     t('2026-11-28', 'Concert — Riverlight Hall', 'Entertainment', -48, 'Two tickets'),
     t('2026-11-28', 'Burger Joint', 'Dining Out', -29.15, 'Lunch after soccer'),
     t('2026-11-28', 'School Lunch Account', 'Kids & School', -22.50, 'Lunch top-up'),
-    t('2026-11-29', 'QuickStop Car Wash', 'Transport', -9.50, 'Car wash'),
-    t('2026-11-29', 'Birthday gift — Aunt Rosa', 'Other', -30, 'Gift card'),
+    t('2026-11-28', 'QuickStop Car Wash', 'Transport', -9.50, 'Car wash'),
+    t('2026-11-27', 'Birthday gift — Aunt Rosa', 'Other', -30, 'Gift card'),
     /* --- October 2026 (for the trend) --- */
     t('2026-10-01', 'Payroll — Northwind Logistics', 'Salary', 4200, 'Monthly salary, after tax'),
     t('2026-10-01', 'Maple Court Apartments', 'Housing', -1400, 'October rent'),
@@ -124,24 +124,53 @@ function sampleGoals() {
   ];
 }
 
+/* The household's recurring bills for November. A paid bill is the same
+   money as its transaction in the ledger (paidTxId links the two), so
+   paying or unpaying a bill moves the dashboard, budgets and reports with
+   it — nothing is counted twice. Two bills are still due at the end of
+   the month: car insurance (29th) and the credit-card minimum (30th). */
+function sampleBills() {
+  return [
+    { id: 1, name: 'Rent — Maple Court Apartments', category: 'Housing', amount: 1400, due: '2026-11-01', paidTxId: 2 },
+    { id: 2, name: 'City Transit bus pass', category: 'Transport', amount: 60, due: '2026-11-01', paidTxId: 3 },
+    { id: 3, name: 'BrightNet internet + phone', category: 'Utilities', amount: 68, due: '2026-11-03', paidTxId: 5 },
+    { id: 4, name: 'City Power & Light electricity', category: 'Utilities', amount: 96.10, due: '2026-11-05', paidTxId: 7 },
+    { id: 5, name: 'City Water Works water', category: 'Utilities', amount: 42.30, due: '2026-11-08', paidTxId: 8 },
+    { id: 6, name: 'StreamFlix', category: 'Subscriptions', amount: 15.99, due: '2026-11-20', paidTxId: 21 },
+    { id: 7, name: 'SoundWave Music', category: 'Subscriptions', amount: 10.99, due: '2026-11-22', paidTxId: 24 },
+    { id: 8, name: 'CloudDrive storage', category: 'Subscriptions', amount: 2.99, due: '2026-11-23', paidTxId: 25 },
+    { id: 9, name: 'FitLife Gym', category: 'Subscriptions', amount: 35, due: '2026-11-24', paidTxId: 27 },
+    { id: 10, name: 'SafeDrive car insurance', category: 'Transport', amount: 86, due: '2026-11-29', paidTxId: null },
+    { id: 11, name: 'Northwind Bank credit card (minimum)', category: 'Other', amount: 120, due: '2026-11-30', paidTxId: null },
+  ];
+}
+
 function freshState() {
   return {
     month: '2026-11',
     transactions: sampleTransactions(),
     budgets: sampleBudgets(),
     goals: sampleGoals(),
+    bills: sampleBills(),
     nextId: 200,
     nextGoalId: 10,
+    nextBillId: 20,
   };
 }
 
-/* Load saved state, or fall back to the sample household. */
+/* Load saved state, or fall back to the sample household. States saved
+   before bills existed get the sample bills added, so an upgrade never
+   loses the household's data. */
 function loadState() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && Array.isArray(parsed.transactions) && parsed.budgets && Array.isArray(parsed.goals)) return parsed;
+      if (parsed && Array.isArray(parsed.transactions) && parsed.budgets && Array.isArray(parsed.goals)) {
+        if (!Array.isArray(parsed.bills)) parsed.bills = sampleBills();
+        if (!parsed.nextBillId) parsed.nextBillId = 20;
+        return parsed;
+      }
     }
   } catch (e) { /* corrupted storage: start fresh below */ }
   return freshState();
